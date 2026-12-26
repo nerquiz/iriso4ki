@@ -1,0 +1,27 @@
+{
+  "id": "./sunflower.html",
+  "name": "ИАТЭ ИриСочки · Пары и маршрут",
+  "short_name": "ИАТЭ ИриСочки",
+  "lang": "ru",
+  "description": "Расписание занятий и автобусов Обнинска",
+  "start_url": "./sunflower.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#080808",
+  "theme_color": "#080808",
+  "icons": [
+    {
+      "src": "icons/sunflower-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/sunflower-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

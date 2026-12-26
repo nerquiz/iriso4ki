@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080808">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ИАТЭ ИриСочки">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="description" content="Расписание занятий ИАТЭ и плановые автобусы Обнинска. Настраиваемое приложение и виджет.">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/moon-180.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/moon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./style.css">
+  <title>ИАТЭ ИриСочки · Пары и маршрут</title>
+</head>
+<body>
+  <div id="wallpaper" aria-hidden="true"></div>
+  <main id="app" class="board">
+    <header>
+      <div class="title-row">
+        <div class="title-box"><p class="eyebrow">ОБНИНСК&nbsp;&nbsp; / &nbsp;&nbsp;ИАТЭ</p><h1>Пары и маршрут</h1></div>
+        <button id="appearanceButton" class="gear" type="button" aria-label="Настройки оформления" data-action="appearance"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M10 3h4l.5 2.5 1.8 1 2.4-.8 2 3.5-1.9 1.7v2.2l1.9 1.7-2 3.5-2.4-.8-1.8 1L14 21h-4l-.5-2.5-1.8-1-2.4.8-2-3.5 1.9-1.7v-2.2L3.3 9.2l2-3.5 2.4.8 1.8-1z"/></svg></button>
+      </div>
+      <div class="title-meta"><strong>ИАТЭ ИриСочки</strong><time id="clock">— МСК</time></div>
+      <a class="dean" href="https://webdekanat.iate.obninsk.ru/" target="_blank" rel="noopener noreferrer">↗&nbsp; Вебдеканат</a>
+      <div class="card profile-card">
+        <div class="eyebrow accent">МОЯ ГРУППА И ПОЕЗДКА</div>
+        <strong id="profileTitle">Загружаем расписание…</strong>
+        <p id="routeTitle" class="muted"></p>
+        <button id="profileButton" class="text-button" type="button" data-action="profile">☷&nbsp; Изменить группу и маршрут</button>
+      </div>
+    </header>
+    <nav id="tabSelector" class="segments" role="tablist" aria-label="Раздел">
+      <button role="tab" aria-selected="true" aria-controls="page" type="button" data-action="tab" data-tab="0">Сейчас</button>
+      <button role="tab" aria-selected="false" aria-controls="page" type="button" data-action="tab" data-tab="1">Автобусы</button>
+      <button role="tab" aria-selected="false" aria-controls="page" type="button" data-action="tab" data-tab="2">Занятия</button>
+    </nav>
+    <div id="pager" class="pager">
+      <div id="page" role="tabpanel" class="page" aria-label="Сейчас"><div class="card"><p>Загружаем расписание с сохранённой копии…</p></div></div>
+    </div>
+    <footer class="card" id="footer">
+      <div class="eyebrow accent">РАБОЧИЙ СТОЛ</div>
+      <div class="action-row"><button type="button" class="text-button" data-action="install">＋ На главный экран</button><button type="button" class="text-button" data-action="refresh" id="refreshButton">↻ Обновить</button></div>
+      <button type="button" class="text-button" data-action="widget-guide">▦ Виджет для iPhone</button>
+      <p class="muted small" id="status" role="status">Загрузка…</p>
+      <p class="muted small" id="cacheStatus" role="status"></p>
+      <p class="muted small">Время московское · плановые рейсы, не GPS.</p>
+    </footer>
+  </main>
+  <div id="screen" class="screen" hidden></div>
+  <div id="dialogLayer" class="dialog-layer" hidden></div>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <noscript><p class="noscript">Для расписания включи JavaScript в браузере.</p></noscript>
+  <script defer src="./engine.js"></script>
+  <script defer src="./app.js"></script>
+</body>
+</html>
