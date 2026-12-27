@@ -7,7 +7,7 @@
   // GitHub Pages shares nerquiz.github.io with other repositories. Keep this
   // app's profile, settings, and cached data independent of other projects.
   var storagePrefix='iriso4ki.pages.v1.';
-  var API_ORIGIN='https://iriso4ki.neathorn64.chatgpt.site';
+  var API_ORIGIN='https://iriso4ki.nerquiz.chatgpt.site';
   function get(k){try{return localStorage.getItem(storagePrefix+k);}catch(e){return null;}}
   function set(k,v){try{localStorage.setItem(storagePrefix+k,v);return true;}catch(e){return false;}}
   function remove(k){try{localStorage.removeItem(storagePrefix+k);}catch(e){}}
