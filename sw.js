@@ -1,7 +1,7 @@
 /* Offline cache only for this app's public static resources. APIs/auth always use network. */
 'use strict';
 // Origin-wide Cache Storage on GitHub Pages also serves other repositories.
-var CACHE='iriso4ki-pages-shell-2026-12-27-v2';
+var CACHE='iriso4ki-pages-shell-2026-12-27-v3';
 var ROOT=new URL(self.registration.scope);
 var SHELL=['index.html','cat.html','sunflower.html','duo.html','app.js','engine.js','style.css',
   'manifest.webmanifest','manifest-cat.webmanifest','manifest-sunflower.webmanifest','manifest-duo.webmanifest',

@@ -19,6 +19,15 @@
   function parseHex(s){s=String(s).replace(/^#/,'').trim();return /^[0-9a-f]{6}$/i.test(s)?parseInt(s,16):null;}
   function tripKey(p){return p.groupId+'|'+p.subgroup+'|'+p.routeId+'|'+p.fromId+'|'+p.toId;}
   function fetchText(url,opt){return fetch(url,opt||{}).then(function(r){if(!r.ok||r.redirected&&String(r.url).indexOf('/auth')>=0)throw new Error('HTTP '+r.status);return r.text();});}
+  function fetchSource(path){
+    var controller=typeof AbortController==='function'?new AbortController():null;
+    var opt={cache:'no-store',credentials:'omit',mode:'cors'},deadline=path.indexOf('/api/bus/')===0?15000:50000;
+    if(controller)opt.signal=controller.signal;
+    var timeout=null;
+    var expired=new Promise(function(_,reject){timeout=setTimeout(function(){if(controller)controller.abort();reject(new Error('Источник не ответил вовремя'));},deadline);});
+    function finish(){clearTimeout(timeout);}
+    return Promise.race([fetchText(API_ORIGIN+path,opt),expired]).then(function(value){finish();return value;},function(error){finish();throw error;});
+  }
   var palette=[
     ['Монохром',[0x080808,0x1a1a1a,0xf5f5f5,0xbdbdbd,0xa5f1c1,0xffd39e,0xffffff]],
     ['Мята',[0x0e1d25,0x162d36,0xf0f7f2,0xb5c9c4,0xa5f1c1,0xffd39e,0xa5f1c1]],
@@ -34,7 +43,7 @@
   var tabs=['Сейчас','Автобусы','Занятия'];
   var weekdays=['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
   var engine=null, C=null, current={tab:0,back:get('returning')==='1'}, now=Date.now(), out=null, back=null;
-  var busy=false, syncNote='', requestRevision=0, deferred=false, timer=null, transition=null,touch=null,screenMode='',screenY=0,lastFocus=null;
+  var syncNote='', requestRevision=0, deferred=false, timer=null, transition=null,touch=null,screenMode='',screenY=0,lastFocus=null;
   var reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var scope='app',draftProfile=null,dialog=null, toastTimer=null;
   function themeDefault(){return {values:palette[0][1].slice(),style:'round',backdrop:'solid',dim:.38,radius:20,swipeMode:'slide'};}
@@ -152,8 +161,9 @@
     qa('#tabSelector button').forEach(function(b){var active=Number(b.getAttribute('data-tab'))===current.tab;b.setAttribute('aria-selected',String(active));});
     $('page').setAttribute('aria-label',tabs[current.tab]);
     var s=current.back?back:out;
-    $('status').textContent=syncNote||(s&&s.status)||'Загрузка…';
-    $('refreshButton').disabled=busy;$('refreshButton').textContent=busy?'↻ Сверяю…':'↻ Обновить';
+    $('status').textContent=(s&&s.status||'Загрузка…')+(syncNote?' · '+syncNote:'');
+    var pending=engine.refreshing();
+    $('refreshButton').disabled=pending.academic&&pending.bus;$('refreshButton').textContent=pending.academic&&pending.bus?'↻ Сверяю…':'↻ Обновить';
   }
   function render(){
     if(transition){deferred=true;return;}
@@ -170,16 +180,22 @@
     }catch(e){if(!out){$('page').innerHTML='<section class="card">Данные пока недоступны. Подключись к интернету и попробуй обновить.</section>';}$('status').textContent='Не удалось прочитать сохранённое расписание.';}
   }
   async function refresh(force){
-    if(!engine||busy)return;
-    busy=true;renderHeader();var startKey=tripKey(engine.profile);
-    try{var note=await engine.refresh(!!force,false);if(startKey===tripKey(engine.profile))syncNote=force?note:'';if(force)showToast(note);}
-    catch(e){if(force)showToast('Не удалось обновить. Доступны сохранённые данные.');syncNote='Источник недоступен. Используется сохранённая копия.';}
-    finally{busy=false;await loadSnapshots();renderHeader();}
+    if(!engine)return;
+    var startKey=tripKey(engine.profile);
+    syncNote=navigator.onLine===false?'Нет сети.':'';
+    try{
+      var note=await engine.refresh(!!force,false,function(){loadSnapshots();});
+      if(force&&startKey===tripKey(engine.profile))showToast(note);
+    }catch(e){if(startKey===tripKey(engine.profile)){if(force)showToast('Не удалось обновить. Доступны сохранённые данные.');syncNote='Источник недоступен.';}}
+    finally{await loadSnapshots();renderHeader();}
   }
   function setupClock(){
     clearTimeout(timer);
     if(document.visibilityState==='hidden')return;
-    timer=setTimeout(async function(){await loadSnapshots();await refresh(false);setupClock();},Math.max(30,60000-(Date.now()%60000)));
+    timer=setTimeout(function(){
+      // Re-arm the clock now, regardless of how long either network request takes.
+      setupClock();loadSnapshots();refresh(false);
+    },Math.max(30,60000-(Date.now()%60000)));
   }
 
   /* Horizontal swipe: only pager content moves; one document scroller owns y. */
@@ -471,7 +487,7 @@
   document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(dialog)closeDialog(false);else if(screenMode)closeScreen();}if(e.key==='ArrowLeft'||e.key==='ArrowRight'){if(document.activeElement&&document.activeElement.getAttribute('role')==='tab'){e.preventDefault();select({tab:clamp(current.tab+(e.key==='ArrowRight'?1:-1),0,2),back:current.back},false);}}});
   document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'){loadSnapshots();refresh(false);setupClock();}else clearTimeout(timer);});
   window.addEventListener('online',function(){refresh(false);});
-  window.addEventListener('offline',function(){if(!busy){syncNote='Нет сети. Используется сохранённая копия.';renderHeader();}});
+  window.addEventListener('offline',function(){syncNote='Нет сети. Используется сохранённая копия.';renderHeader();});
 
   async function init(){
     applyTheme();
@@ -486,7 +502,7 @@
       C=window.IATEEngine.clock;
       engine=window.IATEEngine.create({
         read:function(path){return fetchText('./data/'+path);},
-        fetch:function(url){var path=window.IATEEngine.proxyPath(url);if(!path||path.indexOf('/api/')!==0)throw new Error('unsupported');return fetchText(API_ORIGIN+path,{cache:'no-store',credentials:'omit',mode:'cors'});},
+        fetch:function(url){var path=window.IATEEngine.proxyPath(url);if(!path||path.indexOf('/api/')!==0)throw new Error('unsupported');return fetchSource(path);},
         get:function(k){return get('data.'+k);},set:function(k,v){if(!set('data.'+k,v))throw new Error('storage');}
       });
       await engine.init();

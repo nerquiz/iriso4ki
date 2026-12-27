@@ -257,7 +257,7 @@ function busKey(id){return 'transit.'+id;}
 function stamp(t){return clock.day(t).slice(0,5)+' '+clock.time(t)+' МСК';}
 function Engine(opts){
   opts=opts||{};this._read=opts.read;this._fetch=opts.fetch;this._get=opts.get||function(){return null;};this._set=opts.set||function(){};
-  this.groups=[];this.routes=ROUTES.map(clone);this._evidence=Object.create(null);this._sheets=Object.create(null);this._baseLessons=Object.create(null);this._running=new Map();this._inited=null;
+  this.groups=[];this.routes=ROUTES.map(clone);this._evidence=Object.create(null);this._sheets=Object.create(null);this._baseLessons=Object.create(null);this._running=new Map();this._refreshState=new Map();this._inited=null;
 }
 Engine.prototype._safeGet=function(k){try{return this._get(k);}catch(e){return null;}};
 Engine.prototype._safeSet=function(k,v){try{return this._set(k,String(v))!==false;}catch(e){return false;}};
@@ -316,48 +316,59 @@ Engine.prototype._lessons=async function(p){
   }catch(e){}}
   return value;
 };
+Engine.prototype.refreshing=function(p){
+  p=p||this.profile;return {academic:this._running.has(acKey(p)),bus:this._running.has(busKey(p.routeId))};
+};
+Engine.prototype._sourceState=function(k){
+  var state=this._refreshState.get(k);
+  return state==='pending'?' (сверяю…)':state==='failed'?' (не удалось обновить)':'';
+};
 Engine.prototype.snapshot=async function(date,returning,limit,p){
   await this.init();if(date===undefined)date=Date.now();if(returning===undefined)returning=false;if(limit===undefined)limit=12;p=p||this.profile;
   var n=clampLimit(limit),a=await this._lessons(p),t=this._trip(p,returning),saved=this._record(busKey(p.routeId));
   return {lessons:a.rows.filter(function(l){return l.end>Number(date);}).slice(0,n),buses:t?next(t.sheet,t.i,t.j,Number(date),n):[],
-    status:'Пары: '+(a.updated?stamp(a.updated):a.exists?'копия от 26.12.2026':'нет загруженных данных')+' · автобус: '+(saved?stamp(saved.updated):this._sheets[p.routeId]?'копия от 26.12.2026':'нет данных')+' · по плану'};
+    status:'Пары: '+(a.updated?stamp(a.updated):a.exists?'копия от 26.12.2026':'нет загруженных данных')+this._sourceState(acKey(p))+' · автобус: '+(saved?stamp(saved.updated):this._sheets[p.routeId]?'копия от 26.12.2026':'нет данных')+this._sourceState(busKey(p.routeId))+' · по плану'};
 };
 Engine.prototype.refreshGroups=async function(){
   try{var groups=parseDirectory(await this._page(ACADEMIC));need(this._cache('catalog.groups',groups,Date.now()),'Не удалось сохранить');this.groups=groups;return 'Список групп обновлён';}
   catch(e){return 'Не удалось обновить список групп. Доступна сохранённая копия.';}
 };
-Engine.prototype.refresh=async function(force,background){
-  await this.init();var self=this,p=this.profile,now=Date.now(),ak=acKey(p),bk=busKey(p.routeId),token=ak+'|'+bk;
-  if(this._running.has(token))return 'Обновление уже идёт';
-  function due(k,interval){var last=Number(self._safeGet(k+'.attempt'))||0;return !!force||last<=0||now<last||now-last>=interval;}
+Engine.prototype.refresh=async function(force,background,onUpdate){
+  await this.init();var self=this,p=this.profile,now=Date.now(),ak=acKey(p),bk=busKey(p.routeId);
+  function due(k,interval){var last=Number(self._safeGet(k+'.attempt'))||0;return !self._running.has(k)&&(!!force||last<=0||now<last||now-last>=interval);}
   var acad=validGroup(p.groupId,p.groupName)&&due(ak,4*3600*1000),bus=!!routeFor(p.routeId)&&due(bk,background?15*MIN:MIN);
-  if(!acad&&!bus)return 'Используется сохранённое расписание';
-  if(acad)this._safeSet(ak+'.attempt',now);if(bus)this._safeSet(bk+'.attempt',now);
-  this._running.set(token,true);
-  try{
-    async function academic(){
-      if(!acad)return true;
-      try{var html=await self._page(ACADEMIC+'group/'+p.groupId),rows=parseGroup(html,p.groupName,p.subgroup);
-        need(self._cache(ak,rows,now),'Не удалось сохранить пары');
-        try{var g={id:p.groupId,name:p.groupName},k=groupKey(g),old=self._record(k),ids=new Set(detectSubgroups(html,p.groupName).concat(old&&Array.isArray(old.payload)?old.payload:[]));
-          var observed=Array.from(ids).filter(function(n){return n>0;}).sort(function(a,b){return a-b;});self._cache(k,observed.length?observed:[0],now);
-        }catch(e){}return true;
-      }catch(e){return false;}
-    }
-    async function buses(){
-      if(!bus)return true;
-      try{var old=self._sheets[p.routeId];need(old,'Нет исходного маршрута');var fresh=parseTransit(p.routeId,await self._page(routeFor(p.routeId).url));
-        need(compatible(old,fresh)&&parseDay(fresh.date,false)<=Date.now(),'Изменилась схема маршрута');
-        need(self._cache(bk,encodeTransit(fresh),now),'Не удалось сохранить автобус');
-        var latest=self._record(bk);self._sheets[p.routeId]=latest?decodeTransit(latest.payload):fresh;return true;
-      }catch(e){return false;}
-    }
-    var both=await Promise.all([academic(),buses()]);
-    var current=this.profile;
-    if(acKey(current)!==ak||busKey(current.routeId)!==bk)return 'Профиль изменён; показано расписание выбранной группы.';
-    if(!both[0]||!both[1])return 'Не удалось обновить: '+[both[0]?null:'ИАТЭ',both[1]?null:'автобус'].filter(Boolean).join(', ')+'. Доступны сохранённые данные.';
-    return acad&&bus?'Пары и автобус обновлены':acad?'Расписание пар обновлено':'Расписание автобуса обновлено';
-  }finally{this._running.delete(token);}
+  if(!acad&&!bus)return self._running.has(ak)||self._running.has(bk)?'Обновление уже идёт':'Используется сохранённое расписание';
+  function notify(k){if(typeof onUpdate==='function')try{onUpdate(k,self._refreshState.get(k));}catch(e){}}
+  function begin(k){self._safeSet(k+'.attempt',now);self._running.set(k,true);self._refreshState.set(k,'pending');}
+  // Mark both requested sources before notifying the UI; suppress duplicate
+  // fetches per group/subgroup and route, not per combined profile.
+  if(acad)begin(ak);if(bus)begin(bk);
+  if(acad)notify(ak);if(bus)notify(bk);
+  async function run(k,enabled,work){
+    if(!enabled)return true;
+    var ok=false;
+    try{await work();ok=true;}catch(e){}
+    finally{self._running.delete(k);self._refreshState.set(k,ok?'ok':'failed');notify(k);}
+    return ok;
+  }
+  async function academic(){
+    var html=await self._page(ACADEMIC+'group/'+p.groupId),rows=parseGroup(html,p.groupName,p.subgroup);
+    need(self._cache(ak,rows,Date.now()),'Не удалось сохранить пары');
+    try{var g={id:p.groupId,name:p.groupName},k=groupKey(g),old=self._record(k),ids=new Set(detectSubgroups(html,p.groupName).concat(old&&Array.isArray(old.payload)?old.payload:[]));
+      var observed=Array.from(ids).filter(function(n){return n>0;}).sort(function(a,b){return a-b;});self._cache(k,observed.length?observed:[0],Date.now());
+    }catch(e){}
+  }
+  async function buses(){
+    var old=self._sheets[p.routeId];need(old,'Нет исходного маршрута');var fresh=parseTransit(p.routeId,await self._page(routeFor(p.routeId).url));
+    need(compatible(old,fresh)&&parseDay(fresh.date,false)<=Date.now(),'Изменилась схема маршрута');
+    need(self._cache(bk,encodeTransit(fresh),Date.now()),'Не удалось сохранить автобус');
+    var latest=self._record(bk);self._sheets[p.routeId]=latest?decodeTransit(latest.payload):fresh;
+  }
+  var both=await Promise.all([run(ak,acad,academic),run(bk,bus,buses)]);
+  var current=this.profile;
+  if(acKey(current)!==ak||busKey(current.routeId)!==bk)return 'Профиль изменён; показано расписание выбранной группы.';
+  if(!both[0]||!both[1])return 'Не удалось обновить: '+[both[0]?null:'ИАТЭ',both[1]?null:'автобус'].filter(Boolean).join(', ')+'. Доступны сохранённые данные.';
+  return acad&&bus?'Пары и автобус обновлены':acad?'Расписание пар обновлено':'Расписание автобуса обновлено';
 };
 return {create:function(opts){return new Engine(opts);},Engine:Engine,clock:clock,defaultProfile:function(){return clone(DEFAULT);},proxyPath:proxyPath,
   // Pure helpers used for deterministic test coverage and shared Scriptable runtime.
