@@ -1,0 +1,41 @@
+/* Settings keep fixed, neutral chrome while the live preview reflects its own theme. */
+.appearance-sheet{--outline:var(--schedule-border,#fff);padding-inline:max(15px,env(safe-area-inset-left));padding-bottom:calc(34px + env(safe-area-inset-bottom));line-height:1.45}
+.appearance-sheet .section,.appearance-sheet .option,.appearance-sheet .btn,.appearance-sheet .settings-scopes,.appearance-dialog,.frame-dialog:not([hidden]){border:1px solid var(--schedule-border,#fff)}
+.appearance-sheet .section{border-radius:16px;padding:15px 16px}.appearance-sheet .option,.appearance-sheet .btn{border-radius:11px}
+.appearance-sheet .sheet-head .btn{min-height:44px}.appearance-sheet .settings-scopes{padding:3px;overflow:hidden}
+.appearance-sheet .settings-scopes button{min-height:42px;border-radius:12px;color:#c5cbcf}.appearance-sheet .settings-scopes button[aria-pressed=true]{color:#fff;background:#555b61;font-weight:700}
+.appearance-sheet .hint{display:block;color:#b9c1c5;line-height:1.45}.appearance-sheet .option .hint{margin-top:5px;font-size:12px}
+.appearance-sheet .section-title,.appearance-sheet h3{line-height:1.35}.appearance-sheet button,.appearance-sheet label{line-height:1.4}
+.appearance-sheet .options{gap:9px}.appearance-sheet .option.selected{box-shadow:inset 0 0 0 1px var(--outline);background:#353b3e}
+.appearance-sheet .choice-line{gap:5px;min-height:48px;line-height:1.45}.appearance-sheet .choice-line .name{min-width:0;overflow-wrap:anywhere}.appearance-sheet .choice-line .value{white-space:nowrap;line-height:1.35}
+.appearance-sheet .photo-pick{position:relative;display:grid;place-items:center;min-height:46px;cursor:pointer}
+.photo-pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.appearance-sheet .photo-pick:focus-within{outline:2px solid #fff;outline-offset:3px}
+.appearance-sheet [data-action=snow]{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;width:100%;color:#fff;text-align:left;background:none}
+.switch-track{width:42px;height:24px;padding:3px;box-sizing:border-box;border-radius:15px;background:#525961;flex:none}
+.switch-track:after{content:'';display:block;width:18px;height:18px;background:#fff;border-radius:50%}
+[aria-checked=true]>.switch-track{background:#a5f1c1}[aria-checked=true]>.switch-track:after{margin-left:18px;background:#1a3022}
+.appearance-sheet .preview,.appearance-dialog .preview{position:relative;isolation:isolate;line-height:1.36;pointer-events:none;user-select:none;-webkit-text-size-adjust:none;text-size-adjust:none}
+.preview.app-preview{width: min(208px,90%);min-height:0;height:424px;margin:12px auto 16px;padding:0;overflow:hidden;border:1px solid var(--preview-stroke);border-radius:clamp(7px,var(--preview-radius),20px);color:var(--preview-ink);background-color:var(--preview-bg)}
+.pv-stack{position:relative;z-index:1;display:grid;align-content:center;gap:7px;min-height:100%;padding:12px}
+.pv-kicker{font-size:9px;font-weight:700;letter-spacing:.07em;color:var(--preview-muted)}
+.pv-title{font-size:22px;font-weight:760;line-height:1.12}.pv-group{font-size:12px;color:var(--preview-muted);margin-top:-2px}
+.pv-short{font-size:12px;line-height:1.25;color:var(--preview-control);border:1px solid var(--preview-stroke);border-radius:8px;padding:5px 8px;background:var(--preview-card)}
+.pv-nav{text-align:center;background:var(--preview-card);color:var(--preview-ink);font-size:10px;padding:5px;border-radius:8px}
+.pv-card{padding:7px 8px;background:var(--preview-card);border-radius:clamp(0px,var(--preview-radius),12px);border:1px solid var(--preview-stroke);line-height:1.3}
+.pv-card b,.pv-card strong,.pv-card small{display:block}.pv-card b{font-size:13px;margin:1px 0}.pv-card small{font-size:10px;color:var(--preview-muted)}
+.pv-time{font-size:23px;color:var(--preview-bus)}.pv-date{font-size:11px;color:var(--preview-lesson)}
+.preview.widget-preview{width:100%;margin:12px 0;border-radius:var(--preview-radius);line-height:1.38;background-color:var(--preview-bg);color:var(--preview-ink)}
+.widget-preview .mini-card{position:relative;z-index:1;margin:0;font-size:14px}.widget-preview .mini-row{gap:8px}.widget-preview .preview-bus{font-size:clamp(19px,6.6vw,29px);line-height:1.22}.widget-preview .preview-lesson{margin:5px 0}
+.appearance-dialog,.frame-dialog{width:min(100%,410px);margin:auto;min-height:0;height:auto;border-radius:18px;max-height:calc(100vh - 24px);max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);overscroll-behavior:contain;color:#f5f6f7;background:#1e2124;line-height:1.4}
+.dialog-layer{padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom));background:rgba(0,0,0,.62)}
+.appearance-dialog .footer-actions,.frame-dialog .footer-actions{justify-content:flex-end;gap:8px}.appearance-dialog .footer-actions button,.frame-dialog .footer-actions button{min-height:43px;line-height:1.35;padding:9px 13px}
+.appearance-dialog .preview.compact-sample{margin:0;width:100%;min-height:0;height:auto;max-height:160px}.compact-sample .pv-stack{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:9px;min-height:unset}.compact-sample .pv-card{align-self:stretch}
+.rgb-inputs{display:grid;gap:2px}.rgb-inputs label{display:grid;grid-template-columns:16px 1fr 30px;align-items:center;gap:9px;font-size:14px}.rgb-inputs output{font-variant-numeric:tabular-nums;text-align:right}
+.appearance-dialog input[type=range],.frame-dialog input[type=range]{accent-color:#e4e9e9}
+.appearance-dialog .color-pair input[type=text]{min-width:0;flex:1}
+.frame-help{font-size:13px;color:#c9ced1}.frame-stage{display:block;width:100%;height:clamp(145px,36vh,340px);background:#151718;touch-action:none;border-radius:8px}
+.frame-adjust{display:grid;gap:7px}.frame-adjust label{font-size:13px;color:#e1e4e5}.frame-adjust input[type=range]{min-height:30px}
+.frame-row{display:flex;gap:7px}.frame-row>.btn{flex:1 1 0;min-width:0;min-height:40px;padding:4px 8px;border:1px solid #51575b;border-radius:10px;line-height:1.15;font-size:14px}.frame-row>.frame-sign{font-family:system-ui,sans-serif;font-size:25px;font-weight:600;line-height:1}
+.appearance-sheet *, .appearance-dialog *, .frame-dialog *{transition:none!important;scroll-behavior:auto!important}
+@media (max-width:340px){.appearance-sheet .section{padding:12px}.appearance-sheet .choice-line .value{font-size:11px;margin-left:1px}.pv-stack{gap:6px}.frame-row>.btn{padding-inline:3px}}

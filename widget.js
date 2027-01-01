@@ -92,7 +92,7 @@ function weeklyTitle(raw,w,sg){
 function normType(s){var t={'зач.':'Зачёт','зчо.':'Дифф. зачёт','конс.':'Консультация','экзамен':'Экзамен','пр':'Практика','лек':'Лекция','лаб':'Лабораторная'};return t[s.toLowerCase()]||s;}
 function lesson(start,end,ti,room,type){return {start:start,end:end,title:ti,room:room,type:type,id:[start,end,ti,room,type].join('|')};}
 function lessonSort(a,b){return a.start-b.start||a.id.localeCompare(b.id,'ru');}
-function slots(html){
+function slots(html,withTeachers){
   var list=[],count=0;
   html.split(re(classTag('lesson'))).slice(1).forEach(function(segment){
     var a=null,b=null;
@@ -102,6 +102,7 @@ function slots(html){
       need(a!==null&&b!==null&&a<b,'Неизвестное время пары');need(subgroupIds(name).length||!MARK.test(name),'Неизвестная подгруппа');
       var room=cap(/<a\b[^>]*href=["'][^"']*\/room\/[^"']+["'][^>]*>([\s\S]*?)<\/a>/gi,row);
       list.push({a:a,b:b,title:name,room:room||'не указана',type:normType(cap(classTag('lesson-type')+'([\\s\\S]*?)</div>',row)),parity:cap(/title=["'](Еженедельно|Неч[её]тная неделя|Ч[её]тная неделя)["']/gi,row).toLowerCase()});
+      if(withTeachers)list[list.length-1].teacherIds=matches(/<a\b[^>]*?\shref\s*=\s*["'](?:https:\/\/timetable\.iate\.obninsk\.ru)?\/teacher\/(\d{1,12})\/?["'][^>]*>/gi,row).map(function(m){return m[1];});
     });
   });
   need(count===matches(classTag('lesson-name'),html).length,'Разметка занятий изменилась');
@@ -121,13 +122,14 @@ function detectSubgroups(html,name){
   });
   need(count,'Нет подтверждённых занятий');return found.size?Array.from(found).sort(function(a,b){return a-b;}):[0];
 }
-function parseGroup(html,name,sg){
+function parseGroup(html,name,sg,onLesson){
+  need(validSubgroup(sg),'Не выбрана подгруппа');
   var pg=groupPage(html,name),set=new Map(),regular={},dated=new Set(),seen=false;
-  function insert(s,d,ti){var r=lesson(d+s.a*MIN,d+s.b*MIN,ti,s.room,s.type);set.set(r.id,r);}
+  function insert(s,d,ti){var r=lesson(d+s.a*MIN,d+s.b*MIN,ti,s.room,s.type);set.set(r.id,r);if(onLesson)onLesson(r,s.teacherIds||[]);}
   pg.days.forEach(function(day){
     var heading=cap(/<strong\b[^>]*>([\s\S]*?)<\/strong>/gi,day),m=first('^'+D,heading),d=m?parseDay(m[1],false):null,weekday=dow(heading);
-    if(d!==null){dated.add(d);slots(day).forEach(function(s){var ti=title(s.title,sg);if(ti!==null)insert(s,d,ti);});}
-    else if(weekday>=0)regular[weekday]=slots(day);
+    if(d!==null){dated.add(d);slots(day,!!onLesson).forEach(function(s){var ti=title(s.title,sg);if(ti!==null)insert(s,d,ti);});}
+    else if(weekday>=0)regular[weekday]=(regular[weekday]||[]).concat(slots(day,!!onLesson));
     else need(!matches(classTag('lesson'),day).length,'Нераспознанный день');
   });
   // JavaScript deliberately uses a left boundary instead of lookbehind (old Safari).
@@ -254,14 +256,16 @@ function proxyPath(url){
   var r=ROUTES.find(function(v){return v.url===url;});return r?'/api/bus/'+r.id:null;
 }
 function clone(p){return Object.assign({},p);}
-function validProfile(p){return p&&validGroup(p.groupId,p.groupName)&&Number.isInteger(p.subgroup)&&p.subgroup>=1&&p.subgroup<=99&&!!routeFor(p.routeId)&&typeof p.fromId==='string'&&typeof p.toId==='string';}
+function validSubgroup(n){return Number.isInteger(n)&&n>=0&&n<=99;}
+function subgroupLabel(n){return n===0?'Вся группа':n+' п/г';}
+function validProfile(p){return p&&validGroup(p.groupId,p.groupName)&&validSubgroup(p.subgroup)&&!!routeFor(p.routeId)&&typeof p.fromId==='string'&&typeof p.toId==='string';}
 function acKey(p){return 'academic.'+p.groupId+'.'+p.subgroup+'.'+encodeURIComponent(p.groupName);}
 function groupKey(g){return 'catalog.evidence.'+g.id+'.'+encodeURIComponent(g.name);}
 function busKey(id){return 'transit.'+id;}
 function stamp(t){return clock.day(t).slice(0,5)+' '+clock.time(t)+' МСК';}
 function Engine(opts){
   opts=opts||{};this._read=opts.read;this._fetch=opts.fetch;this._get=opts.get||function(){return null;};this._set=opts.set||function(){};
-  this.groups=[];this.routes=ROUTES.map(clone);this._evidence=Object.create(null);this._sheets=Object.create(null);this._baseLessons=Object.create(null);this._running=new Map();this._inited=null;
+  this.groups=[];this.routes=ROUTES.map(clone);this._evidence=Object.create(null);this._sheets=Object.create(null);this._baseLessons=Object.create(null);this._running=new Map();this._refreshState=new Map();this._inited=null;
 }
 Engine.prototype._safeGet=function(k){try{return this._get(k);}catch(e){return null;}};
 Engine.prototype._safeSet=function(k,v){try{return this._set(k,String(v))!==false;}catch(e){return false;}};
@@ -290,10 +294,22 @@ Engine.prototype.init=function(){
   })();return this._inited;
 };
 Object.defineProperty(Engine.prototype,'profile',{get:function(){try{var p=JSON.parse(this._safeGet('universal.profile'));return validProfile(p)?clone(p):clone(DEFAULT);}catch(e){return clone(DEFAULT);}}});
-Engine.prototype.subgroups=function(g){var ids=new Set([1,2]),e=this._evidence[g.id],r=this._record(groupKey(g));if(e&&e.name===g.name)e.observed.forEach(function(n){if(n>2&&n<=99)ids.add(n);});if(r&&Array.isArray(r.payload))r.payload.forEach(function(n){if(Number.isInteger(n)&&n>2&&n<=99)ids.add(n);});return Array.from(ids).sort(function(a,b){return a-b;});};
-Engine.prototype.subgroupExplanation=function(g){var e=this._evidence[g.id],r=this._record(groupKey(g)),ids=new Set();
-  if(e&&e.name===g.name)e.observed.forEach(function(n){if(n>0)ids.add(n);});if(r&&Array.isArray(r.payload))r.payload.forEach(function(n){if(n>0)ids.add(n);});
-  return ids.size?'В расписании явно отмечены: '+Array.from(ids).sort(function(a,b){return a-b;}).map(function(n){return n+' п/г';}).join(', ')+'. Общие пары видны в каждой.':'Общие занятия без отметки видны в обеих подгруппах.';
+function groupChoices(engine,g){
+  var e=engine._evidence[g.id],r=engine._record(groupKey(g)),marked=new Set(),available=new Set([0]),known=false;
+  // 'available' means a real, scoped offline snapshot exists. It is not proof
+  // of a division: some cohorts publish only common lessons in 1/2 snapshots.
+  function evidence(n){if(validSubgroup(n)){known=true;if(n>0){marked.add(n);available.add(n);}}}
+  if(e&&e.name===g.name){e.observed.forEach(evidence);e.available.forEach(function(n){if(validSubgroup(n))available.add(n);});}
+  if(r&&Array.isArray(r.payload))r.payload.forEach(evidence);
+  // A configuration and its isolated cache remain usable after a catalog change.
+  var p=engine.profile;if(p.configured&&p.groupId===g.id&&p.groupName===g.name)available.add(p.subgroup);
+  var sort=function(a,b){return a-b;};
+  return {ids:Array.from(available).sort(sort),marked:Array.from(marked).sort(sort),known:known};
+}
+Engine.prototype.subgroups=function(g){return groupChoices(this,g).ids;};
+Engine.prototype.subgroupLabel=subgroupLabel;
+Engine.prototype.subgroupExplanation=function(g){var c=groupChoices(this,g);
+  return c.marked.length?'В расписании явно отмечены: '+c.marked.map(subgroupLabel).join(', ')+'. Общие пары видны в каждой подгруппе.':c.known?'В опубликованном расписании подгруппы не подписаны. Общие занятия видны при любом выборе.':'Подгруппы пока не подтверждены. Выбери «Вся группа» и обнови расписание.';
 };
 Engine.prototype.origins=function(id){return origins(this._sheets[id]);};
 Engine.prototype.destinations=function(id,from){return destinations(this._sheets[id],from);};
@@ -302,7 +318,7 @@ Engine.prototype._trip=function(p,returning){var s=this._sheets[p.routeId],i=ind
 Engine.prototype.reverseAvailable=function(p){return !!this._trip(p||this.profile,true);};
 Engine.prototype.direction=function(p,returning){var t=this._trip(p||this.profile,returning);return t?t.sheet.points[t.i].name+' → '+t.sheet.points[t.j].name:returning?'Нет обратного рейса':'Выбери остановки';};
 Engine.prototype.routeNumber=function(p){var r=routeFor((p||this.profile).routeId);return r?r.label:'№?';};
-Engine.prototype.groupLabel=function(p){p=p||this.profile;return p.groupName+' · '+p.subgroup+' п/г';};
+Engine.prototype.groupLabel=function(p){p=p||this.profile;return p.groupName+' · '+(p.subgroup===0?'вся группа':subgroupLabel(p.subgroup));};
 Engine.prototype.saveProfile=function(p){
   if(!validProfile(p))return false;var g=this.groups.find(function(x){return x.id===p.groupId&&x.name===p.groupName;});
   if(!g||this.subgroups(g).indexOf(p.subgroup)<0||!this._trip(p,false))return false;
@@ -320,53 +336,69 @@ Engine.prototype._lessons=async function(p){
   }catch(e){}}
   return value;
 };
+Engine.prototype.refreshing=function(p){
+  p=p||this.profile;return {academic:this._running.has(acKey(p)),bus:this._running.has(busKey(p.routeId))};
+};
+Engine.prototype._sourceState=function(k){
+  var state=this._refreshState.get(k);
+  return state==='pending'?' (сверяю…)':state==='failed'?' (не удалось обновить)':'';
+};
 Engine.prototype.snapshot=async function(date,returning,limit,p){
   await this.init();if(date===undefined)date=Date.now();if(returning===undefined)returning=false;if(limit===undefined)limit=12;p=p||this.profile;
   var n=clampLimit(limit),a=await this._lessons(p),t=this._trip(p,returning),saved=this._record(busKey(p.routeId));
   return {lessons:a.rows.filter(function(l){return l.end>Number(date);}).slice(0,n),buses:t?next(t.sheet,t.i,t.j,Number(date),n):[],
-    status:'Пары: '+(a.updated?stamp(a.updated):a.exists?'копия от 26.12.2026':'нет загруженных данных')+' · автобус: '+(saved?stamp(saved.updated):this._sheets[p.routeId]?'копия от 26.12.2026':'нет данных')+' · по плану'};
+    status:'Пары: '+(a.updated?stamp(a.updated):a.exists?'копия от 26.12.2026':'нет загруженных данных')+this._sourceState(acKey(p))+' · автобус: '+(saved?stamp(saved.updated):this._sheets[p.routeId]?'копия от 26.12.2026':'нет данных')+this._sourceState(busKey(p.routeId))+' · по плану'};
 };
 Engine.prototype.refreshGroups=async function(){
   try{var groups=parseDirectory(await this._page(ACADEMIC));need(this._cache('catalog.groups',groups,Date.now()),'Не удалось сохранить');this.groups=groups;return 'Список групп обновлён';}
   catch(e){return 'Не удалось обновить список групп. Доступна сохранённая копия.';}
 };
-Engine.prototype.refresh=async function(force,background){
-  await this.init();var self=this,p=this.profile,now=Date.now(),ak=acKey(p),bk=busKey(p.routeId),token=ak+'|'+bk;
-  if(this._running.has(token))return 'Обновление уже идёт';
-  function due(k,interval){var last=Number(self._safeGet(k+'.attempt'))||0;return !!force||last<=0||now<last||now-last>=interval;}
+Engine.prototype.refresh=async function(force,background,onUpdate){
+  await this.init();var self=this,p=this.profile,now=Date.now(),ak=acKey(p),bk=busKey(p.routeId);
+  function due(k,interval){var last=Number(self._safeGet(k+'.attempt'))||0;return !self._running.has(k)&&(!!force||last<=0||now<last||now-last>=interval);}
   var acad=validGroup(p.groupId,p.groupName)&&due(ak,4*3600*1000),bus=!!routeFor(p.routeId)&&due(bk,background?15*MIN:MIN);
-  if(!acad&&!bus)return 'Используется сохранённое расписание';
-  if(acad)this._safeSet(ak+'.attempt',now);if(bus)this._safeSet(bk+'.attempt',now);
-  this._running.set(token,true);
-  try{
-    async function academic(){
-      if(!acad)return true;
-      try{var html=await self._page(ACADEMIC+'group/'+p.groupId),rows=parseGroup(html,p.groupName,p.subgroup);
-        need(self._cache(ak,rows,now),'Не удалось сохранить пары');
-        try{var g={id:p.groupId,name:p.groupName},k=groupKey(g),old=self._record(k),ids=new Set(detectSubgroups(html,p.groupName).concat(old&&Array.isArray(old.payload)?old.payload:[]));
-          var observed=Array.from(ids).filter(function(n){return n>0;}).sort(function(a,b){return a-b;});self._cache(k,observed.length?observed:[0],now);
-        }catch(e){}return true;
-      }catch(e){return false;}
-    }
-    async function buses(){
-      if(!bus)return true;
-      try{var old=self._sheets[p.routeId];need(old,'Нет исходного маршрута');var fresh=parseTransit(p.routeId,await self._page(routeFor(p.routeId).url));
-        need(compatible(old,fresh)&&parseDay(fresh.date,false)<=Date.now(),'Изменилась схема маршрута');
-        need(self._cache(bk,encodeTransit(fresh),now),'Не удалось сохранить автобус');
-        var latest=self._record(bk);self._sheets[p.routeId]=latest?decodeTransit(latest.payload):fresh;return true;
-      }catch(e){return false;}
-    }
-    var both=await Promise.all([academic(),buses()]);
-    var current=this.profile;
-    if(acKey(current)!==ak||busKey(current.routeId)!==bk)return 'Профиль изменён; показано расписание выбранной группы.';
-    if(!both[0]||!both[1])return 'Не удалось обновить: '+[both[0]?null:'ИАТЭ',both[1]?null:'автобус'].filter(Boolean).join(', ')+'. Доступны сохранённые данные.';
-    return acad&&bus?'Пары и автобус обновлены':acad?'Расписание пар обновлено':'Расписание автобуса обновлено';
-  }finally{this._running.delete(token);}
+  if(!acad&&!bus)return self._running.has(ak)||self._running.has(bk)?'Обновление уже идёт':'Используется сохранённое расписание';
+  function notify(k){if(typeof onUpdate==='function')try{onUpdate(k,self._refreshState.get(k));}catch(e){}}
+  function begin(k){self._safeSet(k+'.attempt',now);self._running.set(k,true);self._refreshState.set(k,'pending');}
+  // Mark both requested sources before notifying the UI; suppress duplicate
+  // fetches per group/subgroup and route, not per combined profile.
+  if(acad)begin(ak);if(bus)begin(bk);
+  if(acad)notify(ak);if(bus)notify(bk);
+  async function run(k,enabled,work){
+    if(!enabled)return true;
+    var ok=false;
+    try{await work();ok=true;}catch(e){}
+    finally{self._running.delete(k);self._refreshState.set(k,ok?'ok':'failed');notify(k);}
+    return ok;
+  }
+  async function academic(){
+    var html=await self._page(ACADEMIC+'group/'+p.groupId);
+    // A proxy can return an HTTP 200 yet cut the body after the first days.
+    // Validate its envelope before allowing any partial data into local storage.
+    if(/<html(?:\s|>)/i.test(html))need(/<\/html\s*>/i.test(html),'Неполная страница расписания');
+    if(/<main(?:\s|>)/i.test(html))need(/<\/main\s*>/i.test(html),'Неполная страница расписания');
+    var observedNow=detectSubgroups(html,p.groupName),rows=parseGroup(html,p.groupName,p.subgroup);
+    need(self._cache(ak,rows,Date.now()),'Не удалось сохранить пары');
+    try{var g={id:p.groupId,name:p.groupName},k=groupKey(g),old=self._record(k),ids=new Set(observedNow.concat(old&&Array.isArray(old.payload)?old.payload:[]));
+      var observed=Array.from(ids).filter(function(n){return n>0;}).sort(function(a,b){return a-b;});self._cache(k,observed.length?observed:[0],Date.now());
+    }catch(e){}
+  }
+  async function buses(){
+    var old=self._sheets[p.routeId];need(old,'Нет исходного маршрута');var fresh=parseTransit(p.routeId,await self._page(routeFor(p.routeId).url));
+    need(compatible(old,fresh)&&parseDay(fresh.date,false)<=Date.now(),'Изменилась схема маршрута');
+    need(self._cache(bk,encodeTransit(fresh),Date.now()),'Не удалось сохранить автобус');
+    var latest=self._record(bk);self._sheets[p.routeId]=latest?decodeTransit(latest.payload):fresh;
+  }
+  var both=await Promise.all([run(ak,acad,academic),run(bk,bus,buses)]);
+  var current=this.profile;
+  if(acKey(current)!==ak||busKey(current.routeId)!==bk)return 'Профиль изменён; показано расписание выбранной группы.';
+  if(!both[0]||!both[1])return 'Не удалось обновить: '+[both[0]?null:'ИАТЭ',both[1]?null:'автобус'].filter(Boolean).join(', ')+'. Доступны сохранённые данные.';
+  return acad&&bus?'Пары и автобус обновлены':acad?'Расписание пар обновлено':'Расписание автобуса обновлено';
 };
 return {create:function(opts){return new Engine(opts);},Engine:Engine,clock:clock,defaultProfile:function(){return clone(DEFAULT);},proxyPath:proxyPath,
   // Pure helpers used for deterministic test coverage and shared Scriptable runtime.
   parseGroup:parseGroup,detectSubgroups:detectSubgroups,parseDirectory:parseDirectory,decodeTSV:decodeTSV,
-  title:title,weeklyTitle:weeklyTitle,decodeTransit:decodeTransit,parseTransit:parseTransit,encodeTransit:encodeTransit,direct:direct,reverse:reverse,next:next,compatible:compatible,
+  subgroupLabel:subgroupLabel,title:title,weeklyTitle:weeklyTitle,decodeTransit:decodeTransit,parseTransit:parseTransit,encodeTransit:encodeTransit,direct:direct,reverse:reverse,next:next,compatible:compatible,
   runs:runs,index:index,routeIds:ROUTE_IDS.slice()};
 });
 
@@ -1105,7 +1137,7 @@ const IATEWidgetRuntime = (() => {
   const STYLE_NAMES={round:"Скруглённый",square:"Строгий",glass:"Стекло",compact:"Компактный"};
   const BACKDROP_NAMES={solid:"Однотонный",aurora:"Сияние",geometry:"Геометрия",night:"Ночное небо",photo:"Фото из галереи"};
   const PALETTE_NAMES={mono:"Моно",original:"Шалфей",light:"Светлая",ocean:"Океан",purple:"Сирень"};
-  const DEFAULT_LOOK=()=>({values:PALETTES.mono.slice(),style:"round",backdrop:"solid",radius:20,dim:.38});
+  const DEFAULT_LOOK=()=>({values:PALETTES.mono.slice(),style:"round",backdrop:"solid",radius:20,dim:.38,snow:false});
   const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
   const object=a=>!!a&&typeof a==="object"&&!Array.isArray(a);
   function json(s){try{return typeof s==="string"?JSON.parse(s):s;}catch(_){return null;}}
@@ -1127,7 +1159,7 @@ const IATEWidgetRuntime = (() => {
     else if(own(BACKDROP_NAMES,o.background))a.backdrop=o.background;
     a.radius=Math.round(clamp(Number(o.radius),0,32,a.radius));
     const dim=typeof o.dim==="number"?o.dim:typeof o.overlay==="number"?o.overlay/100:NaN;
-    a.dim=clamp(dim,0,1,.38);return a;
+    a.dim=clamp(dim,0,1,.38);a.snow=o.snow===true;return a;
   }
   function safeLink(value){return typeof value==="string"&&/^https:\/\/[a-z0-9][a-z0-9.-]*(?::[0-9]{1,5})?(?:[/?#][^\s]{0,1000})?$/i.test(value)?value:"";}
   function parseParameter(input){
@@ -1147,7 +1179,7 @@ const IATEWidgetRuntime = (() => {
     }
     if(own(base,"subgroup")){
       const n=Number(base.subgroup);
-      if(!Number.isInteger(n)||n<1||n>99)return {param:null,warning:"Неверная подгруппа"};
+      if(!Number.isInteger(n)||n<0||n>99)return {param:null,warning:"Неверная подгруппа"};
       profile.subgroup=n;
     }
     const look=object(p.appearance)?normalizeLook(p.appearance):null;
@@ -1161,7 +1193,11 @@ const IATEWidgetRuntime = (() => {
   // same parameters share a direction; use instanceId to distinguish identical widgets.
   function namespace(p){
     if(!p)return "default";
-    let x=0x811c9dc5,y=0x9e3779b9;const s=JSON.stringify(p);
+    // Do not change the key for existing profiles/photos: before snow was
+    // introduced, a default "false" flag was not serialized in the hash.
+    let key=p;
+    if(p.appearance&&p.appearance.snow===false){const look=Object.assign({},p.appearance);delete look.snow;key=Object.assign({},p,{appearance:look});}
+    let x=0x811c9dc5,y=0x9e3779b9;const s=JSON.stringify(key);
     for(let i=0;i<s.length;i++){x=Math.imul(x^s.charCodeAt(i),0x01000193);y=Math.imul(y^s.charCodeAt(i),0x85ebca6b);}
     return "p"+(x>>>0).toString(16).padStart(8,"0")+(y>>>0).toString(16).padStart(8,"0");
   }
@@ -1215,6 +1251,7 @@ const IATEWidgetRuntime = (() => {
     return {appearance:normalizeLook(param&&param.appearance),pwaURL:param&&own(param,"pwaURL")?param.pwaURL:DEFAULT_URL};
   }
   function saveSettings(ctx){ctx.storage.set(ctx.ns+".appearance",JSON.stringify(ctx.settings));}
+  function toggleSnow(ctx){ctx.settings.appearance.snow=!ctx.settings.appearance.snow;saveSettings(ctx);}
   function candidateProfile(engine,param){
     const candidate=Object.assign({},engine.profile,param.profile);
     if(own(param.profile,"groupId")&&!own(param.profile,"groupName")){
@@ -1227,7 +1264,7 @@ const IATEWidgetRuntime = (() => {
   }
   function setReturning(ctx,value){ctx.adapter.set("display.returning",String(!!value&&ctx.engine.reverseAvailable(ctx.engine.profile)));}
   function flip(ctx){if(ctx.engine.reverseAvailable(ctx.engine.profile))setReturning(ctx,!returning(ctx));else setReturning(ctx,false);}
-  function profileLabel(p){return p.groupName+(p.subgroup>0?" · "+p.subgroup+" п/г":"");}
+  function profileLabel(p){return p.groupName+(p.subgroup>0?" · "+p.subgroup+" п/г":" · вся группа");}
   async function createContext(Engine,files,storage,input,background){
     const parsed=parseParameter(input),param=parsed.param,ns=namespace(param),adapter=scopedStorage(storage,ns);
     const e=Engine.create({read:async path=>{
@@ -1270,6 +1307,8 @@ const IATEWidgetRuntime = (() => {
   function titleCard(parent,a,small){
     const r=column(parent,2);r.cornerRadius=a.radius;
     r.backgroundColor=color(a.values[1],a.style==="glass"?.85:a.backdrop==="solid"?1:.94);
+    // Mirror the native widget's fine neutral edge; do not share app-only accent settings.
+    r.borderWidth=.55;r.borderColor=color(a.style==="glass"?0xffffff:mix(a.values[1],a.values[2],.28),a.style==="glass"?.60:.84);
     r.setPadding(small?4:6,small?6:9,small?4:6,small?6:9);return r;
   }
   function timer(container,ms,now,ink,size,relative=false){
@@ -1309,18 +1348,38 @@ const IATEWidgetRuntime = (() => {
     const f=s=>Math.round(((a>>>s)&255)*(1-t)+((b>>>s)&255)*t);
     return (f(16)<<16)|(f(8)<<8)|f(0);
   }
+  // A static background frame, not an animation. No clock, network or extra
+  // widget refresh is needed. A fine neutral rim keeps white dots visible on pale art.
+  function paintSnow(dc,w,h){
+    const count=Math.max(9,Math.min(40,Math.round(w*h/9800)));
+    let seed=0x534e4f57;
+    const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+    for(let i=0;i<count;i++){
+      const radius=.9+random()*2.2,x=radius+random()*(w-2*radius),y=radius+random()*(h-2*radius);
+      const rim=.6;dc.setFillColor(color(0x69727e,.7));
+      dc.fillEllipse(new Rect(x-radius-rim,y-radius-rim,2*(radius+rim),2*(radius+rim)));
+      dc.setFillColor(color(0xffffff));dc.fillEllipse(new Rect(x-radius,y-radius,2*radius,2*radius));
+    }
+  }
   function makeBackground(ctx,family){
     const a=ctx.settings.appearance,bg=a.values[0],w=family==="small"?320:640,h=family==="medium"?320:family==="small"?320:620;
-    if(a.backdrop==="solid")return null;
+    if(a.backdrop==="solid"&&!a.snow)return null;
     try{
       const dc=new DrawContext();dc.size=new Size(w,h);dc.opaque=true;dc.respectScreenScale=false;
       const fill=(rgb,rect,alpha=1)=>{dc.setFillColor(color(rgb,alpha));dc.fillRect(rect);};
+      fill(bg,new Rect(0,0,w,h));
       if(a.backdrop==="photo"){
-        const p=ctx.storage.photo(ctx.ns);if(!ctx.storage.fm.fileExists(p))return null;
-        const image=ctx.storage.fm.readImage(p);if(!image||!image.size||image.size.width<=0||image.size.height<=0)return null;
-        const scale=Math.max(w/image.size.width,h/image.size.height),iw=image.size.width*scale,ih=image.size.height*scale;
-        dc.drawImageInRect(image,new Rect((w-iw)/2,(h-ih)/2,iw,ih));
-      }else{
+        const p=ctx.storage.photo(ctx.ns);
+        let image=null;try{if(ctx.storage.fm.fileExists(p))image=ctx.storage.fm.readImage(p);}catch(_){}
+        if(image&&image.size&&image.size.width>0&&image.size.height>0){
+          // A frame prepared on the web must survive a different widget aspect ratio.
+          // Raw photos from the phone's library retain the previous cover behaviour.
+          const framed=ctx.storage.get(ctx.ns+".photoFramed")==="1";
+          const sx=w/image.size.width,sy=h/image.size.height,scale=framed?Math.min(sx,sy):Math.max(sx,sy);
+          const iw=image.size.width*scale,ih=image.size.height*scale;
+          dc.drawImageInRect(image,new Rect((w-iw)/2,(h-ih)/2,iw,ih));
+        }
+      }else if(a.backdrop!=="solid"){
         const gradients={aurora:[0x183744,0x205249,0x453262],geometry:[0x946756,0x54436b,0x233d52],night:[0x10162f,0x272944,0x464465]};
         const cols=gradients[a.backdrop]||gradients.aurora;
         // Bounded 96-strip gradient avoids a huge image or any network dependency.
@@ -1345,7 +1404,8 @@ const IATEWidgetRuntime = (() => {
           }
         }
       }
-      fill(bg,new Rect(0,0,w,h),a.dim);
+      if(a.backdrop!=="solid")fill(bg,new Rect(0,0,w,h),a.dim);
+      if(a.snow)paintSnow(dc,w,h);
       return dc.getImage();
     }catch(_){return null;}
   }
@@ -1369,6 +1429,7 @@ const IATEWidgetRuntime = (() => {
     actionControl(header,ctx,"⇄","flip",small,control,ctx.engine.reverseAvailable(p));
     if(!small)actionControl(header,ctx,"↻","refresh",small,control);
     if(!small)actionControl(header,ctx,"⚙","settings",small,control);
+    if(!small||canInteract(header))actionControl(header,ctx,"❄","snow",small,a.snow?control:soft);
     w.addSpacer(small?3:4);
     const card=titleCard(w,a,small),times=row(card,4);
     const next=data.buses[0];
@@ -1441,7 +1502,7 @@ const IATEWidgetRuntime = (() => {
     const q=search.trim().toLocaleLowerCase().replace(/ё/g,"е");
     const groups=e.groups.filter(g=>g.name.toLocaleLowerCase().replace(/ё/g,"е").includes(q));
     const group=await chooseList("Выбери группу",groups,g=>g.name,p.groupName);if(!group)return;
-    const subgroup=await chooseList("Подгруппа",e.subgroups(group),n=>n===0?"Без деления":n+" п/г");if(subgroup===null)return;
+    const subgroup=await chooseList("Подгруппа",e.subgroups(group),n=>n===0?"Вся группа":n+" п/г");if(subgroup===null)return;
     const route=await chooseList("Автобус",e.routes,r=>r.label,e.routeNumber(p));if(!route)return;
     const origin=await chooseList("Откуда",e.origins(route.id),s=>s.label||s.name);if(!origin)return;
     const destination=await chooseList("Куда",e.destinations(route.id,origin.id),s=>s.label||s.name);if(!destination)return;
@@ -1460,10 +1521,19 @@ const IATEWidgetRuntime = (() => {
     const dc=new DrawContext();dc.size=new Size(w,h);dc.opaque=true;dc.respectScreenScale=false;
     dc.setFillColor(new Color("000000"));dc.fillRect(new Rect(0,0,w,h));dc.drawImageInRect(image,new Rect(0,0,w,h));return dc.getImage();
   }
+  async function importCrop(ctx){
+    // Local file only. No base64 in widget parameters, deep links, logs or requests.
+    const paths=typeof DocumentPicker.open==="function"?await DocumentPicker.open(["public.jpeg","public.png"]):await DocumentPicker.openFile();
+    if(!Array.isArray(paths)||!paths.length)return false;
+    const fm=FileManager.local(),p=paths[0];
+    if(typeof fm.fileSize==="function"&&fm.fileSize(p)>8*1024*1024)throw Error("Файл слишком большой");
+    const photo=resizePhoto(fm.readImage(p));ctx.storage.fm.writeImage(ctx.storage.photo(ctx.ns),photo);
+    ctx.storage.set(ctx.ns+".photoFramed","1");return true;
+  }
   async function appearanceMenu(ctx){
     const a=ctx.settings.appearance;
     while(true){
-      const options=["Палитра","Свой цвет","Стиль карточек","Закругление · "+a.radius,"Фон · "+BACKDROP_NAMES[a.backdrop],"Затемнение · "+Math.round(a.dim*100)+"%","Готово"];
+      const options=["Палитра","Свой цвет","Стиль карточек","Закругление · "+a.radius,"Фон · "+BACKDROP_NAMES[a.backdrop],"Снег · "+(a.snow?"вкл.":"выкл."),"Затемнение · "+Math.round(a.dim*100)+"%","Готово"];
       const i=await chooseList("Оформление виджета",options,x=>x);if(!i||i==="Готово")return;
       if(i==="Палитра"){
         const pick=await chooseList("Цветовая гамма",Object.keys(PALETTES),k=>PALETTE_NAMES[k]);
@@ -1476,11 +1546,15 @@ const IATEWidgetRuntime = (() => {
       }else if(i.startsWith("Закругление")){
         const v=await prompt("Закругление карточек","От 0 до 32. Внешнюю форму виджета определяет iOS.",String(a.radius));if(v!==null){const n=Number(v);if(Number.isFinite(n))a.radius=Math.round(clamp(n,0,32,a.radius));}
       }else if(i.startsWith("Фон")){
-        const pick=await chooseList("Фон виджета",Object.keys(BACKDROP_NAMES),k=>BACKDROP_NAMES[k]);
+        const pick=await chooseList("Фон виджета",Object.keys(BACKDROP_NAMES).concat("framed"),k=>k==="framed"?"Кадр из файла":BACKDROP_NAMES[k]);
         if(pick==="photo"){
-          try{const photo=resizePhoto(await Photos.fromLibrary());ctx.storage.fm.writeImage(ctx.storage.photo(ctx.ns),photo);a.backdrop="photo";}
+          try{const photo=resizePhoto(await Photos.fromLibrary());ctx.storage.fm.writeImage(ctx.storage.photo(ctx.ns),photo);ctx.storage.set(ctx.ns+".photoFramed","0");a.backdrop="photo";}
           catch(_){await note("Фото","Фото не выбрано или доступ отсутствует. Прежний фон сохранён.");}
+        }else if(pick==="framed"){
+          try{if(await importCrop(ctx))a.backdrop="photo";}catch(_){await note("Кадр из файла","Выбери скачанный JPEG кадра виджета. Прежний фон сохранён.");}
         }else if(pick)a.backdrop=pick;
+      }else if(i.startsWith("Снег")){
+        a.snow=!a.snow;
       }else if(i.startsWith("Затемнение")){
         const v=await prompt("Затемнение фона","От 0 до 100%",String(Math.round(a.dim*100)));if(v!==null){const n=Number(v);if(Number.isFinite(n))a.dim=clamp(n/100,0,1,a.dim);}
       }
@@ -1513,7 +1587,7 @@ const IATEWidgetRuntime = (() => {
       if(param.appearance)ctx.settings.appearance=normalizeLook(param.appearance);
       if(own(param,"pwaURL"))ctx.settings.pwaURL=param.pwaURL;
       saveSettings(ctx);ctx.warning="";
-      await note("Готово","Настройки применены. Фото из веб-приложения не передаётся, его можно выбрать отдельно.");
+      await note("Готово","Настройки применены. Для сохранённого JPEG из веб-приложения открой «Оформление виджета» → «Фон» → «Кадр из файла».");
     }catch(_){await note("Импорт","Не удалось открыть выбранный файл. Выбери JSON из веб-приложения.");}
   }
   async function setup(ctx){
@@ -1551,11 +1625,14 @@ const IATEWidgetRuntime = (() => {
       if(bg){
         const action=args.widgetAction&&args.widgetAction.id;
         if(action==="flip")flip(ctx);
+        else if(action==="snow")toggleSnow(ctx);
         try{await ctx.engine.refresh(action==="refresh",true);}catch(_){}
         const w=await render(ctx,config.widgetFamily||"small");
         Script.setWidget(w);Script.complete();return;
       }
-      if(query.action==="flip"){
+      if(query.action==="snow"){
+        toggleSnow(ctx);await preview(ctx,"medium");
+      }else if(query.action==="flip"){
         flip(ctx);await preview(ctx,"medium");
       }else if(query.action==="refresh"){
         await note("Обновление",await ctx.engine.refresh(true,false));await preview(ctx,"medium");

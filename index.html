@@ -13,6 +13,9 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/moon-192.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./appearance.css">
+  <link rel="stylesheet" href="./teachers.css">
+  <link rel="stylesheet" href="./snow.css">
   <title>ИАТЭ ИриСочки · Пары и маршрут</title>
 </head>
 <body>
@@ -21,15 +24,16 @@
     <header>
       <div class="title-row">
         <div class="title-box"><p class="eyebrow">ОБНИНСК&nbsp;&nbsp; / &nbsp;&nbsp;ИАТЭ</p><h1>Пары и маршрут</h1></div>
-        <button id="appearanceButton" class="gear" type="button" aria-label="Настройки оформления" data-action="appearance"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M10 3h4l.5 2.5 1.8 1 2.4-.8 2 3.5-1.9 1.7v2.2l1.9 1.7-2 3.5-2.4-.8-1.8 1L14 21h-4l-.5-2.5-1.8-1-2.4.8-2-3.5 1.9-1.7v-2.2L3.3 9.2l2-3.5 2.4.8 1.8-1z"/></svg></button>
+        <button id="appearanceButton" class="gear" type="button" aria-label="Настройки оформления" data-action="appearance"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2.8c1-.7 3-.7 4 0l.6 2 1.7 1 2-.4c1.3.2 2.4 2.2 2.2 3.5l-1.6 1.4v2.5l1.6 1.4c.2 1.3-.9 3.3-2.2 3.5l-2-.4-1.7 1-.6 2c-1 .7-3 .7-4 0l-.6-2-1.7-1-2 .4c-1.3-.2-2.4-2.2-2.2-3.5l1.6-1.4v-2.5L3.5 9c-.2-1.3.9-3.3 2.2-3.5l2 .4 1.7-1z"/><circle cx="12" cy="12" r="3.1"/></svg><span>Настройки</span></button>
       </div>
       <div class="title-meta"><strong>ИАТЭ ИриСочки</strong><time id="clock">— МСК</time></div>
-      <a class="dean" href="https://webdekanat.iate.obninsk.ru/" target="_blank" rel="noopener noreferrer">↗&nbsp; Вебдеканат</a>
+      <a class="dean" href="https://webdekanat.iate.obninsk.ru/" target="_blank" rel="noopener noreferrer">Вебдеканат <svg class="ui-arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M9 5h10v10"/></svg></a>
+      <button class="campus-shortcut" type="button" data-action="teachers">Преподаватели <svg class="ui-arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h17M13 5l7 7-7 7"/></svg></button>
       <div class="card profile-card">
         <div class="eyebrow accent">МОЯ ГРУППА И ПОЕЗДКА</div>
         <strong id="profileTitle">Загружаем расписание…</strong>
         <p id="routeTitle" class="muted"></p>
-        <button id="profileButton" class="text-button" type="button" data-action="profile">☷&nbsp; Изменить группу и маршрут</button>
+        <button id="profileButton" class="text-button" type="button" data-action="profile">Изменить группу и маршрут <svg class="ui-arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h17M13 5l7 7-7 7"/></svg></button>
       </div>
     </header>
     <nav id="tabSelector" class="segments" role="tablist" aria-label="Раздел">
@@ -42,8 +46,8 @@
     </div>
     <footer class="card" id="footer">
       <div class="eyebrow accent">РАБОЧИЙ СТОЛ</div>
-      <div class="action-row"><button type="button" class="text-button" data-action="install">＋ На главный экран</button><button type="button" class="text-button" data-action="refresh" id="refreshButton">↻ Обновить</button></div>
-      <button type="button" class="text-button" data-action="widget-guide">▦ Виджет для iPhone</button>
+      <div class="action-row"><button type="button" class="text-button" data-action="install">На главный экран <svg class="ui-arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h17M13 5l7 7-7 7"/></svg></button><button type="button" class="text-button" data-action="refresh" id="refreshButton">Обновить расписание <svg class="ui-arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h17M13 5l7 7-7 7"/></svg></button></div>
+      <button type="button" class="text-button" data-action="widget-guide">Виджет для iPhone <svg class="ui-arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h17M13 5l7 7-7 7"/></svg></button>
       <p class="muted small" id="status" role="status">Загрузка…</p>
       <p class="muted small" id="cacheStatus" role="status"></p>
       <p class="muted small">Время московское · плановые рейсы, не GPS.</p>
@@ -54,6 +58,9 @@
   <div id="toast" class="toast" role="status" hidden></div>
   <noscript><p class="noscript">Для расписания включи JavaScript в браузере.</p></noscript>
   <script defer src="./engine.js"></script>
+  <script defer src="./teachers.js"></script>
+  <script defer src="./wallpaper-frame.js"></script>
+  <script defer src="./snow.js"></script>
   <script defer src="./app.js"></script>
 </body>
 </html>

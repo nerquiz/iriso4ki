@@ -1,15 +1,15 @@
 /* Offline cache only for this app's public static resources. APIs/auth always use network. */
 'use strict';
 // Origin-wide Cache Storage on GitHub Pages also serves other repositories.
-var CACHE='iriso4ki-pages-shell-2026-12-27-v3';
+var CACHE='iriso4ki-pages-shell-2027-01-02-v4';
 var ROOT=new URL(self.registration.scope);
-var SHELL=['index.html','cat.html','sunflower.html','duo.html','app.js','engine.js','style.css',
+var SHELL=['index.html','cat.html','sunflower.html','duo.html','app.js','engine.js','style.css','appearance.css','teachers.css','snow.css','wallpaper-frame.js','teachers.js','snow.js',
   'manifest.webmanifest','manifest-cat.webmanifest','manifest-sunflower.webmanifest','manifest-duo.webmanifest',
   'icons/moon-180.png','icons/moon-192.png','icons/moon-512.png',
   'icons/cat-180.png','icons/cat-192.png','icons/cat-512.png',
   'icons/sunflower-180.png','icons/sunflower-192.png','icons/sunflower-512.png',
   'icons/duo-180.png','icons/duo-192.png','icons/duo-512.png'];
-var CORE=['index.html','app.js','engine.js','style.css','manifest.webmanifest','icons/moon-180.png','icons/moon-192.png','icons/moon-512.png',
+var CORE=['index.html','app.js','engine.js','style.css','appearance.css','teachers.css','snow.css','wallpaper-frame.js','teachers.js','snow.js','manifest.webmanifest','icons/moon-180.png','icons/moon-192.png','icons/moon-512.png',
   'data/precache.json','data/groups.tsv','data/academic/index.tsv','data/academic/group_671_0.tsv','data/academic/group_671_1.tsv','data/academic/group_671_2.tsv','data/transit/2.tsv'];
 var warming=null;
 function url(path){return new URL(path,ROOT.href).href;}
@@ -17,6 +17,7 @@ function allowed(path){
   return SHELL.indexOf(path)>=0||path==='widget.js'||path==='data/precache.json'||
     /^data\/(groups|lessons|group_\d+_\d+)\.tsv$/.test(path)||
     /^data\/academic\/(index|group_\d+_\d+)\.tsv$/.test(path)||
+    /^data\/teachers\/(?:group|teacher)_\d{1,12}\.tsv$/.test(path)||
     /^data\/transit\/(?:[1-9]|10)[a-z]*\.tsv$/.test(path);
 }
 function relative(request){

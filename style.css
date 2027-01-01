@@ -147,3 +147,93 @@ footer {margin-top:var(--space)}
 .style-thumb span{font-size:17px;font-weight:750;display:block}
 .style-thumb small{font-size:10px;font-weight:650;display:block;margin-top:3px}
 .reveal-shell {position:absolute;top:0;right:0;bottom:0;left:0;overflow:hidden;pointer-events:none}
+
+/* Universal / Android alignment. The cards, not the type or the entire
+   viewport, are inset five percent. Everything uses the same theme edge. */
+:root{--schedule-border:var(--control);--edge:1px solid var(--schedule-border);--card-bg:rgba(var(--card-rgb,26,26,26),var(--card-alpha,1))}
+html,body{overscroll-behavior:none}
+body{line-height:1.45}
+body.modal-open #app{visibility:hidden}
+.board{padding-top:calc(12px + env(safe-area-inset-top));padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+#app p,#app button,#app a,#screen p,#screen button,#screen label,#screen input,#dialogLayer p,#dialogLayer button{line-height:1.45}
+#app :is(h1,h2,h3),#screen :is(h1,h2,h3){line-height:1.35}
+.title-row{gap:8px;align-items:center}
+.title-row .eyebrow{font-size:.69rem;letter-spacing:.1em;line-height:1.5}
+.title-row h1{font-size:clamp(1.7rem,5.3vw,2.1rem);letter-spacing:-.036em;margin-top:3px}
+.title-meta{justify-content:flex-start;line-height:1.5;margin:5px 0 12px}
+.title-meta>strong{display:none}
+.gear,.gear:active,.gear:hover{background:none;border:none;min-width:72px;width:auto;min-height:60px;height:auto;flex-direction:column;gap:3px;padding:4px 2px;color:var(--control);box-shadow:none;font-size:.78rem;font-weight:650;text-align:center;line-height:1.4;margin:0}
+.gear svg{width:26px;height:26px;stroke-linecap:round;stroke-linejoin:round}
+.dean,#app [data-action="teachers"],.campus-shortcut{display:flex;align-items:center;gap:10px;width:100%;margin:5px 0;min-height:46px;color:var(--control);border:1.5px solid var(--schedule-border,var(--control));background:var(--card-bg);border-radius:var(--radius);padding:8px 14px;font-weight:700;font-size:1.02rem;line-height:1.45;text-align:left}
+#app .profile-card{width:100%;margin:11px 0 var(--space);border:var(--edge);padding:calc(var(--pad) + 1px)}
+#app .profile-card>strong{font-size:1.17rem;line-height:1.42}
+#app #routeTitle{font-size:.95rem;line-height:1.45}
+#app .profile-card .text-button{min-height:46px;font-size:1rem}
+.ui-arrow{display:inline-block;width:1.22em;height:1.22em;flex:none;vertical-align:-.22em;margin-inline:2px;stroke-linejoin:round;stroke-linecap:round}
+.text-button{font-size:.99rem;line-height:1.45;min-height:44px}
+.action-link{display:flex;align-items:center;gap:.45em;width:fit-content;max-width:100%;padding:7px 0}
+#tabSelector{margin:0 0 var(--space)}
+.segments button{min-height:42px}
+.pager,.page{contain:layout style}
+.page{will-change:auto}
+.pager.moving .page{will-change:transform}
+.schedule-card,#footer{border:var(--edge);width:95%;margin-left:auto;margin-right:auto;border-radius:var(--radius);padding:calc(var(--pad) + 3px) clamp(13px,3.8vw,22px) calc(var(--pad) + 1px);min-width:0}
+.schedule-card.bus-summary{border-radius:calc(var(--radius)*.65)}
+.schedule-card>*+*{margin-top:7px}
+.schedule-card .eyebrow{color:var(--ink);font-size:.74rem;line-height:1.5;letter-spacing:.085em}
+.route-heading{font-size:1.38rem;line-height:1.4;overflow-wrap:anywhere;letter-spacing:-.018em}
+.route-number{font-variant-numeric:tabular-nums;font-weight:700;color:var(--muted);font-size:1.1rem}
+.depart{display:block;margin-top:14px}
+.bus-time{display:block;font-size:clamp(2.5rem,10vw,3rem);line-height:1.15;letter-spacing:-.04em}
+.depart-note{margin-top:5px;font-weight:650}
+.bus-info{margin-top:12px}
+.bus-info>.action-link{margin-top:3px}
+.next-list{color:var(--muted);font-weight:550;font-size:1rem}
+.eyebrow.direction-label{font-size:.77rem;letter-spacing:.06em;margin-bottom:5px}
+.direction{margin:0}
+.day-grid-label{margin-top:16px}
+.date-card,.date-card.bus-card{width:100%;border:var(--edge);margin-top:9px;padding:clamp(10px,2.7vw,15px);border-radius:calc(var(--radius)*.76);background:rgba(var(--card-rgb,26,26,26),.64)}
+.date-label,.bus-card .date-label{display:block;line-height:1.45;border:0;padding:0;overflow-wrap:anywhere;font-size:1rem}
+.time-grid{grid-template-columns:repeat(auto-fit,minmax(3.55em,1fr));gap:7px 5px;padding-top:4px}
+.time-grid time{white-space:nowrap;line-height:1.5;min-width:0}
+.time-grid .passed{color:var(--muted)}
+.lessons-card .section-title{font-size:1.4rem;margin-top:3px;padding:0}
+.lesson-name{line-height:1.45;font-size:1.14rem}
+.lesson-detail{line-height:1.45;font-size:1rem;font-weight:550}
+#footer .action-row{display:flex;flex-direction:column;align-items:flex-start}
+#footer .action-row>*{margin-left:0}
+#footer .text-button{display:flex;align-items:center;gap:7px}
+#footer #cacheStatus:empty{display:none}
+.screen[data-view="profile"]{background:transparent;color:var(--ink)}
+.screen[data-view="profile"] .sheet{color:var(--ink);padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+.screen[data-view="profile"] .sheet-head{flex-direction:column;align-items:flex-start;gap:9px}
+.screen[data-view="profile"] .sheet-head .btn{gap:5px}
+.screen[data-view="profile"] .sheet :is(.sub,.hint,.eyebrow){color:var(--muted)}
+.screen[data-view="profile"] .section{background:var(--card-bg);color:var(--ink);border:var(--edge);border-radius:var(--radius);padding:var(--pad)}
+.screen[data-view="profile"] .section>.eyebrow{font-size:.72rem;letter-spacing:.09em;margin-top:0}
+.screen[data-view="profile"] .section>h3{font-size:1.35rem;margin:4px 0 11px}
+.profile-field{margin:12px 0}
+.profile-field>span{display:block;color:var(--muted);font-size:.87rem;font-weight:600;line-height:1.5}
+.profile-choice,.screen[data-view="profile"] .sheet .btn{border:var(--edge);border-radius:clamp(6px,var(--radius),16px);background:var(--card-bg);color:var(--ink);min-height:44px;padding:8px 13px}
+.profile-choice{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;width:100%;text-align:left;font-weight:650;font-size:1rem;overflow-wrap:anywhere}
+.profile-study .profile-choice{font-size:1.09rem;min-height:49px}
+.profile-choice .ui-arrow{color:var(--control)}
+.screen[data-view="profile"] .profile-save{min-height:49px;font-size:1.05rem}
+.screen.picker-open{overflow:hidden}
+.profile-picker{position:fixed;inset:0;z-index:5;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.54);color:#171a1c;--picker-bg:#fafafb;--picker-fg:#171a1c;--picker-muted:#596168;--picker-field:#eeeeef;--picker-edge:#ccd0d1;--picker-sel:#dbe4e9;color-scheme:light}
+.pick-panel{display:flex;flex-direction:column;background:var(--picker-bg);color:var(--picker-fg);border:1px solid var(--picker-edge);border-radius:22px 22px 0 0;padding:9px 16px calc(13px + env(safe-area-inset-bottom));width:min(100%,560px);max-height:min(75vh,620px);max-height:min(75dvh,620px);box-shadow:0 -4px 24px #0002}
+.pick-handle{align-self:center;width:34px;height:4px;background:var(--picker-edge);border-radius:8px;margin-bottom:7px}
+.pick-panel header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+.pick-panel h2{font-size:1.23rem;line-height:1.45}
+.pick-close{font-size:1.6rem;line-height:1;width:44px;min-height:44px;color:var(--picker-muted)}
+.pick-panel input{background:var(--picker-field);color:var(--picker-fg);border:1px solid var(--picker-edge);border-radius:12px;width:100%;min-height:47px;font-size:1rem;padding:8px 12px;margin:2px 0 8px}
+.pick-list{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.pick-entry{display:block;min-height:47px;width:100%;padding:10px 12px;border-radius:12px;text-align:left;font-size:1rem;font-weight:560;line-height:1.45;overflow-wrap:anywhere}
+.pick-entry[aria-pressed=true]{background:var(--picker-sel);color:var(--picker-fg);font-weight:730}
+.pick-empty{padding:18px 12px;text-align:center;color:var(--picker-muted)}
+@media(prefers-color-scheme:dark){.profile-picker{--picker-bg:#202123;--picker-fg:#f1f1f3;--picker-muted:#b4b8bf;--picker-field:#2d2f32;--picker-edge:#444950;--picker-sel:#3b444a;color-scheme:dark}}
+@media(max-width:350px){.gear{min-width:64px}.route-heading{font-size:1.26rem}.time-grid{font-size:.93rem}.title-row h1{font-size:1.55rem}}
+
+#app { touch-action:pan-y pinch-zoom }
+
+.lessons-card>a.text-button{display:flex;align-items:center;gap:7px;min-height:44px;width:fit-content;max-width:100%}

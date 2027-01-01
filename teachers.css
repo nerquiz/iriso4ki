@@ -1,0 +1,29 @@
+/* Timetables share the application's colors, corner preference and fine outline. */
+.teacher-page{color:var(--ink);font-size:1rem;line-height:1.55;overflow-wrap:anywhere}
+.teacher-page p{margin:.5rem 0}.teacher-toolbar{display:flex;align-items:center;justify-content:space-between;gap:.55rem;flex-wrap:wrap}
+.teacher-badge,.teacher-refresh{border:1px solid var(--schedule-border,var(--control));background:rgba(var(--card-rgb),.85);color:var(--ink);border-radius:var(--radius,16px);padding:.5rem .85rem}
+.teacher-list{display:grid;gap:.62rem;margin:.9rem 0}
+.teacher-fold{border:1px solid var(--schedule-border,var(--control));border-radius:var(--radius,16px);background:rgba(var(--card-rgb),var(--card-alpha,.94));overflow:hidden}
+.teacher-fold h3,.teacher-section h4,.teacher-section h5{margin:0;color:var(--ink);line-height:1.5}
+.teacher-toggle{display:flex;width:100%;align-items:center;justify-content:space-between;text-align:left;color:var(--ink);background:none;border:0;padding:.85rem 1rem;min-height:48px;font:inherit;font-weight:650;gap:.55rem;cursor:pointer}
+.teacher-toggle:focus-visible,.teacher-source:focus-visible,.teacher-more>summary:focus-visible{outline:2px solid var(--control);outline-offset:-3px}
+.teacher-chevron{font-size:1.35rem;color:var(--control);line-height:1;transition:transform .19s ease-out}
+.teacher-toggle[aria-expanded=true] .teacher-chevron{transform:rotate(180deg)}
+.teacher-panel{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .19s ease-out,visibility 0s .19s}
+.teacher-panel.open{grid-template-rows:1fr;visibility:visible;transition:grid-template-rows .19s ease-out}
+.teacher-clip{min-height:0;overflow:hidden}.teacher-body{padding:0 1rem 1rem}
+.teacher-stamp,.teacher-class>div,.teacher-class small{color:var(--muted)}
+.teacher-section{border:1px solid var(--schedule-border,var(--control));border-radius:min(var(--radius,16px),14px);padding:.65rem .8rem;margin:.8rem 0}
+.teacher-section.mine h4{color:var(--lesson)}.teacher-section h5{font-size:.94rem;color:var(--muted);margin:.65rem 0 .1rem;text-transform:capitalize}
+.teacher-class{padding:.35rem 0}.teacher-class+.teacher-class{margin-top:.25rem}
+.teacher-class time{white-space:nowrap;margin-right:.45rem}.teacher-class .teacher-groups{font-size:1rem;color:var(--ink)}.teacher-class .shared{font-size:.875rem;line-height:1.5}
+.teacher-class strong{color:var(--ink)}.teacher-more{margin:.6rem 0}.teacher-more>summary{cursor:pointer;min-height:44px;padding:.55rem 0;color:var(--control);font-weight:600}
+.teacher-source{color:var(--control);display:inline-flex;align-items:center;min-height:44px;line-height:1.45}
+.lesson-teacher{margin:.25rem 0 0;color:var(--muted);line-height:1.5}
+@media (prefers-reduced-motion:reduce){.teacher-panel,.teacher-chevron{transition:none!important}}
+.teacher-nav{display:flex;align-items:center;justify-content:space-between;gap:.55rem}
+.teacher-nav .btn,.teacher-nav .teacher-badge{background:rgba(var(--card-rgb),.74);color:var(--ink);border:1px solid var(--schedule-border,var(--control));border-radius:var(--radius,16px);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.teacher-nav .btn{gap:.4em}.teacher-nav .btn span{font-size:1.35em}.teacher-page>h2{font-size:clamp(1.6rem,6vw,2.1rem);margin:.5rem 0}
+.screen[data-view="teachers"]{background:transparent;color:var(--ink)}
+.screen[data-view="teachers"] .sheet .teacher-source{color:var(--control)}
+.screen[data-view="teachers"] .teacher-status,.screen[data-view="teachers"] .teacher-page>h2,.screen[data-view="teachers"] .teacher-page>.teacher-source{background:var(--card-bg);width:fit-content;padding:.23rem .55rem;border-radius:min(8px,var(--radius,16px))}

@@ -1,0 +1,18 @@
+/* Painted between the wallpaper (the host's background) and all actual UI.
+   A negative stack level inside an isolated host also keeps plain text above it. */
+#wallpaper.iate-snow-host, #screen.iate-snow-host { isolation:isolate; }
+.iate-snow-layer {
+  position:fixed; top:0; right:0; bottom:0; left:0; z-index:-1;
+  display:block; width:100%; height:100%; margin:0; padding:0;
+  pointer-events:none; user-select:none; -webkit-user-select:none;
+}
+/* Local preview, independent of the page's snow. A static paper-like print
+   (like home-screen widget artwork), not another sensor/listener/animation. */
+[data-iate-snow-preview="on"], .widget-preview[data-iate-snow-preview="on"] > .mini-card { position:relative; isolation:isolate; }
+[data-iate-snow-preview="on"]:not(.widget-preview)::before,
+.widget-preview[data-iate-snow-preview="on"] > .mini-card::before {
+  content:""; position:absolute; top:0; right:0; bottom:0; left:0; border-radius:inherit; z-index:-1;
+  pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='208' height='172' viewBox='0 0 208 172'%3E%3Cg fill='white' stroke='%23747c88' stroke-width='.45'%3E%3Ccircle cx='13' cy='27' r='1'/%3E%3Ccircle cx='95' cy='62' r='1.38'/%3E%3Ccircle cx='45' cy='100' r='1.08'/%3E%3Ccircle cx='181' cy='15' r='1.64'/%3E%3Ccircle cx='124' cy='141' r='1.16'/%3E%3Ccircle cx='192' cy='88' r='2.01'/%3E%3Ccircle cx='27' cy='161' r='1.38'/%3E%3C/g%3E%3Cg stroke='white' stroke-width='1.1' stroke-linecap='round' fill='none'%3E%3Cpath d='M64 13v6m-2.6-4.5 5.2 3m-5.2 0 5.2-3M153 104v7m-3-5.2 6 3.5m-6 0 6-3.5'/%3E%3C/g%3E%3C/svg%3E");
+  background-repeat:repeat; background-size:208px 172px;
+}

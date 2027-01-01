@@ -88,7 +88,7 @@ function weeklyTitle(raw,w,sg){
 function normType(s){var t={'зач.':'Зачёт','зчо.':'Дифф. зачёт','конс.':'Консультация','экзамен':'Экзамен','пр':'Практика','лек':'Лекция','лаб':'Лабораторная'};return t[s.toLowerCase()]||s;}
 function lesson(start,end,ti,room,type){return {start:start,end:end,title:ti,room:room,type:type,id:[start,end,ti,room,type].join('|')};}
 function lessonSort(a,b){return a.start-b.start||a.id.localeCompare(b.id,'ru');}
-function slots(html){
+function slots(html,withTeachers){
   var list=[],count=0;
   html.split(re(classTag('lesson'))).slice(1).forEach(function(segment){
     var a=null,b=null;
@@ -98,6 +98,7 @@ function slots(html){
       need(a!==null&&b!==null&&a<b,'Неизвестное время пары');need(subgroupIds(name).length||!MARK.test(name),'Неизвестная подгруппа');
       var room=cap(/<a\b[^>]*href=["'][^"']*\/room\/[^"']+["'][^>]*>([\s\S]*?)<\/a>/gi,row);
       list.push({a:a,b:b,title:name,room:room||'не указана',type:normType(cap(classTag('lesson-type')+'([\\s\\S]*?)</div>',row)),parity:cap(/title=["'](Еженедельно|Неч[её]тная неделя|Ч[её]тная неделя)["']/gi,row).toLowerCase()});
+      if(withTeachers)list[list.length-1].teacherIds=matches(/<a\b[^>]*?\shref\s*=\s*["'](?:https:\/\/timetable\.iate\.obninsk\.ru)?\/teacher\/(\d{1,12})\/?["'][^>]*>/gi,row).map(function(m){return m[1];});
     });
   });
   need(count===matches(classTag('lesson-name'),html).length,'Разметка занятий изменилась');
@@ -117,13 +118,14 @@ function detectSubgroups(html,name){
   });
   need(count,'Нет подтверждённых занятий');return found.size?Array.from(found).sort(function(a,b){return a-b;}):[0];
 }
-function parseGroup(html,name,sg){
+function parseGroup(html,name,sg,onLesson){
+  need(validSubgroup(sg),'Не выбрана подгруппа');
   var pg=groupPage(html,name),set=new Map(),regular={},dated=new Set(),seen=false;
-  function insert(s,d,ti){var r=lesson(d+s.a*MIN,d+s.b*MIN,ti,s.room,s.type);set.set(r.id,r);}
+  function insert(s,d,ti){var r=lesson(d+s.a*MIN,d+s.b*MIN,ti,s.room,s.type);set.set(r.id,r);if(onLesson)onLesson(r,s.teacherIds||[]);}
   pg.days.forEach(function(day){
     var heading=cap(/<strong\b[^>]*>([\s\S]*?)<\/strong>/gi,day),m=first('^'+D,heading),d=m?parseDay(m[1],false):null,weekday=dow(heading);
-    if(d!==null){dated.add(d);slots(day).forEach(function(s){var ti=title(s.title,sg);if(ti!==null)insert(s,d,ti);});}
-    else if(weekday>=0)regular[weekday]=slots(day);
+    if(d!==null){dated.add(d);slots(day,!!onLesson).forEach(function(s){var ti=title(s.title,sg);if(ti!==null)insert(s,d,ti);});}
+    else if(weekday>=0)regular[weekday]=(regular[weekday]||[]).concat(slots(day,!!onLesson));
     else need(!matches(classTag('lesson'),day).length,'Нераспознанный день');
   });
   // JavaScript deliberately uses a left boundary instead of lookbehind (old Safari).
@@ -250,7 +252,9 @@ function proxyPath(url){
   var r=ROUTES.find(function(v){return v.url===url;});return r?'/api/bus/'+r.id:null;
 }
 function clone(p){return Object.assign({},p);}
-function validProfile(p){return p&&validGroup(p.groupId,p.groupName)&&Number.isInteger(p.subgroup)&&p.subgroup>=1&&p.subgroup<=99&&!!routeFor(p.routeId)&&typeof p.fromId==='string'&&typeof p.toId==='string';}
+function validSubgroup(n){return Number.isInteger(n)&&n>=0&&n<=99;}
+function subgroupLabel(n){return n===0?'Вся группа':n+' п/г';}
+function validProfile(p){return p&&validGroup(p.groupId,p.groupName)&&validSubgroup(p.subgroup)&&!!routeFor(p.routeId)&&typeof p.fromId==='string'&&typeof p.toId==='string';}
 function acKey(p){return 'academic.'+p.groupId+'.'+p.subgroup+'.'+encodeURIComponent(p.groupName);}
 function groupKey(g){return 'catalog.evidence.'+g.id+'.'+encodeURIComponent(g.name);}
 function busKey(id){return 'transit.'+id;}
@@ -286,10 +290,22 @@ Engine.prototype.init=function(){
   })();return this._inited;
 };
 Object.defineProperty(Engine.prototype,'profile',{get:function(){try{var p=JSON.parse(this._safeGet('universal.profile'));return validProfile(p)?clone(p):clone(DEFAULT);}catch(e){return clone(DEFAULT);}}});
-Engine.prototype.subgroups=function(g){var ids=new Set([1,2]),e=this._evidence[g.id],r=this._record(groupKey(g));if(e&&e.name===g.name)e.observed.forEach(function(n){if(n>2&&n<=99)ids.add(n);});if(r&&Array.isArray(r.payload))r.payload.forEach(function(n){if(Number.isInteger(n)&&n>2&&n<=99)ids.add(n);});return Array.from(ids).sort(function(a,b){return a-b;});};
-Engine.prototype.subgroupExplanation=function(g){var e=this._evidence[g.id],r=this._record(groupKey(g)),ids=new Set();
-  if(e&&e.name===g.name)e.observed.forEach(function(n){if(n>0)ids.add(n);});if(r&&Array.isArray(r.payload))r.payload.forEach(function(n){if(n>0)ids.add(n);});
-  return ids.size?'В расписании явно отмечены: '+Array.from(ids).sort(function(a,b){return a-b;}).map(function(n){return n+' п/г';}).join(', ')+'. Общие пары видны в каждой.':'Общие занятия без отметки видны в обеих подгруппах.';
+function groupChoices(engine,g){
+  var e=engine._evidence[g.id],r=engine._record(groupKey(g)),marked=new Set(),available=new Set([0]),known=false;
+  // 'available' means a real, scoped offline snapshot exists. It is not proof
+  // of a division: some cohorts publish only common lessons in 1/2 snapshots.
+  function evidence(n){if(validSubgroup(n)){known=true;if(n>0){marked.add(n);available.add(n);}}}
+  if(e&&e.name===g.name){e.observed.forEach(evidence);e.available.forEach(function(n){if(validSubgroup(n))available.add(n);});}
+  if(r&&Array.isArray(r.payload))r.payload.forEach(evidence);
+  // A configuration and its isolated cache remain usable after a catalog change.
+  var p=engine.profile;if(p.configured&&p.groupId===g.id&&p.groupName===g.name)available.add(p.subgroup);
+  var sort=function(a,b){return a-b;};
+  return {ids:Array.from(available).sort(sort),marked:Array.from(marked).sort(sort),known:known};
+}
+Engine.prototype.subgroups=function(g){return groupChoices(this,g).ids;};
+Engine.prototype.subgroupLabel=subgroupLabel;
+Engine.prototype.subgroupExplanation=function(g){var c=groupChoices(this,g);
+  return c.marked.length?'В расписании явно отмечены: '+c.marked.map(subgroupLabel).join(', ')+'. Общие пары видны в каждой подгруппе.':c.known?'В опубликованном расписании подгруппы не подписаны. Общие занятия видны при любом выборе.':'Подгруппы пока не подтверждены. Выбери «Вся группа» и обнови расписание.';
 };
 Engine.prototype.origins=function(id){return origins(this._sheets[id]);};
 Engine.prototype.destinations=function(id,from){return destinations(this._sheets[id],from);};
@@ -298,7 +314,7 @@ Engine.prototype._trip=function(p,returning){var s=this._sheets[p.routeId],i=ind
 Engine.prototype.reverseAvailable=function(p){return !!this._trip(p||this.profile,true);};
 Engine.prototype.direction=function(p,returning){var t=this._trip(p||this.profile,returning);return t?t.sheet.points[t.i].name+' → '+t.sheet.points[t.j].name:returning?'Нет обратного рейса':'Выбери остановки';};
 Engine.prototype.routeNumber=function(p){var r=routeFor((p||this.profile).routeId);return r?r.label:'№?';};
-Engine.prototype.groupLabel=function(p){p=p||this.profile;return p.groupName+' · '+p.subgroup+' п/г';};
+Engine.prototype.groupLabel=function(p){p=p||this.profile;return p.groupName+' · '+(p.subgroup===0?'вся группа':subgroupLabel(p.subgroup));};
 Engine.prototype.saveProfile=function(p){
   if(!validProfile(p))return false;var g=this.groups.find(function(x){return x.id===p.groupId&&x.name===p.groupName;});
   if(!g||this.subgroups(g).indexOf(p.subgroup)<0||!this._trip(p,false))return false;
@@ -352,9 +368,14 @@ Engine.prototype.refresh=async function(force,background,onUpdate){
     return ok;
   }
   async function academic(){
-    var html=await self._page(ACADEMIC+'group/'+p.groupId),rows=parseGroup(html,p.groupName,p.subgroup);
+    var html=await self._page(ACADEMIC+'group/'+p.groupId);
+    // A proxy can return an HTTP 200 yet cut the body after the first days.
+    // Validate its envelope before allowing any partial data into local storage.
+    if(/<html(?:\s|>)/i.test(html))need(/<\/html\s*>/i.test(html),'Неполная страница расписания');
+    if(/<main(?:\s|>)/i.test(html))need(/<\/main\s*>/i.test(html),'Неполная страница расписания');
+    var observedNow=detectSubgroups(html,p.groupName),rows=parseGroup(html,p.groupName,p.subgroup);
     need(self._cache(ak,rows,Date.now()),'Не удалось сохранить пары');
-    try{var g={id:p.groupId,name:p.groupName},k=groupKey(g),old=self._record(k),ids=new Set(detectSubgroups(html,p.groupName).concat(old&&Array.isArray(old.payload)?old.payload:[]));
+    try{var g={id:p.groupId,name:p.groupName},k=groupKey(g),old=self._record(k),ids=new Set(observedNow.concat(old&&Array.isArray(old.payload)?old.payload:[]));
       var observed=Array.from(ids).filter(function(n){return n>0;}).sort(function(a,b){return a-b;});self._cache(k,observed.length?observed:[0],Date.now());
     }catch(e){}
   }
@@ -373,6 +394,6 @@ Engine.prototype.refresh=async function(force,background,onUpdate){
 return {create:function(opts){return new Engine(opts);},Engine:Engine,clock:clock,defaultProfile:function(){return clone(DEFAULT);},proxyPath:proxyPath,
   // Pure helpers used for deterministic test coverage and shared Scriptable runtime.
   parseGroup:parseGroup,detectSubgroups:detectSubgroups,parseDirectory:parseDirectory,decodeTSV:decodeTSV,
-  title:title,weeklyTitle:weeklyTitle,decodeTransit:decodeTransit,parseTransit:parseTransit,encodeTransit:encodeTransit,direct:direct,reverse:reverse,next:next,compatible:compatible,
+  subgroupLabel:subgroupLabel,title:title,weeklyTitle:weeklyTitle,decodeTransit:decodeTransit,parseTransit:parseTransit,encodeTransit:encodeTransit,direct:direct,reverse:reverse,next:next,compatible:compatible,
   runs:runs,index:index,routeIds:ROUTE_IDS.slice()};
 });
